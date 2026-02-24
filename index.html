@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AlphaQuiz - Japanese</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f1f5f9;
+            color: #0f172a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .container {
+            background: white;
+            padding: 2rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+            width: 90%;
+            max-width: 450px;
+            text-align: center;
+        }
+
+        /* Menu Styles */
+        .menu-screen h2 { margin-bottom: 1.5rem; color: #1e293b; }
+        .menu-group { margin-bottom: 1.5rem; text-align: left; }
+        .menu-label { font-size: 0.8rem; font-weight: bold; color: #64748b; text-transform: uppercase; margin-bottom: 8px; display: block; }
+        
+        .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .btn-choice { 
+            padding: 12px; border: 2px solid #e2e8f0; border-radius: 10px; 
+            background: white; cursor: pointer; font-weight: 600; transition: 0.2s;
+        }
+        .btn-choice.active { border-color: #ff4d4d; background: #fff5f5; color: #ff4d4d; }
+        .btn-start { 
+            width: 100%; padding: 15px; background: #1e293b; color: white; 
+            border: none; border-radius: 12px; font-weight: bold; cursor: pointer; margin-top: 1rem;
+        }
+
+        /* Quiz Styles */
+        .status-header { display: flex; justify-content: space-between; font-size: 0.85rem; color: #64748b; margin-bottom: 1rem; font-weight: bold; }
+        .mode-badge { background: #e2e8f0; padding: 2px 8px; border-radius: 4px; text-transform: uppercase; }
+        .speaker-box { background: #ff4d4d; width: 80px; height: 80px; margin: 1.5rem auto; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; cursor: pointer; color: white; transition: transform 0.1s; }
+        .speaker-box:active { transform: scale(0.9); }
+        .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .btn-option { font-family: inherit; background: white; border: 2px solid #e2e8f0; padding: 15px; font-size: 2rem; border-radius: 12px; cursor: pointer; transition: 0.2s; color: #1e293b; }
+        .btn-option:hover:not([disabled]) { border-color: #ff4d4d; background: #fff5f5; }
+        .correct { background: #22c55e !important; border-color: #22c55e !important; color: white !important; }
+        .wrong { background: #ef4444 !important; border-color: #ef4444 !important; color: white !important; }
+        .percentage { font-size: 3rem; font-weight: 800; color: #ff4d4d; margin: 10px 0; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container" id="quiz-container">
+    <div id="menu-screen" class="menu-screen">
+        <h2>Japanese Quiz</h2>
+        
+        <div class="menu-group">
+            <span class="menu-label">Choose Script</span>
+            <div class="btn-grid">
+                <button class="btn-choice active" onclick="setScript('h', this)">Hiragana</button>
+                <button class="btn-choice" onclick="setScript('k', this)">Katakana</button>
+            </div>
+        </div>
+
+        <div class="menu-group">
+            <span class="menu-label">Choose Level</span>
+            <div class="btn-grid" style="grid-template-columns: 1fr;">
+                <button class="btn-choice active" onclick="setLevel('basic', this)">Gojuon (Basic 46)</button>
+                <button class="btn-choice" onclick="setLevel('dakuon', this)">Dakuon & Handakuon (25)</button>
+                <button class="btn-choice" onclick="setLevel('yoon', this)">Yoon (Combinations 36)</button>
+            </div>
+        </div>
+
+        <button class="btn-start" onclick="startQuiz()">START QUIZ</button>
+    </div>
+
+    <div id="quiz-screen" class="hidden">
+        <div class="status-header">
+            <span id="progress-text">Question 1 / 46</span>
+            <span class="mode-badge" id="mode-text">Main Round</span>
+        </div>
+        <div class="speaker-box" onclick="playVoice()">🔊</div>
+        <div class="options-grid" id="options"></div>
+    </div>
+</div>
+
+<script>
+    // DATA
+    const data = {
+        h: {
+            basic: [
+                {v:"あ", s:"a"}, {v:"い", s:"i"}, {v:"う", s:"u"}, {v:"え", s:"e"}, {v:"お", s:"o"},
+                {v:"か", s:"ka"}, {v:"き", s:"ki"}, {v:"く", s:"ku"}, {v:"け", s:"ke"}, {v:"こ", s:"ko"},
+                {v:"さ", s:"sa"}, {v:"し", s:"shi"}, {v:"す", s:"su"}, {v:"せ", s:"se"}, {v:"そ", s:"so"},
+                {v:"た", s:"ta"}, {v:"ち", s:"chi"}, {v:"つ", s:"tsu"}, {v:"て", s:"te"}, {v:"と", s:"to"},
+                {v:"な", s:"na"}, {v:"に", s:"ni"}, {v:"ぬ", s:"nu"}, {v:"ね", s:"ne"}, {v:"の", s:"no"},
+                {v:"は", s:"ha"}, {v:"ひ", s:"hi"}, {v:"ふ", s:"fu"}, {v:"へ", s:"he"}, {v:"ほ", s:"ho"},
+                {v:"ま", s:"ma"}, {v:"み", s:"mi"}, {v:"む", s:"mu"}, {v:"め", s:"me"}, {v:"も", s:"mo"},
+                {v:"や", s:"ya"}, {v:"ゆ", s:"yu"}, {v:"よ", s:"yo"},
+                {v:"ら", s:"ra"}, {v:"り", s:"ri"}, {v:"る", s:"ru"}, {v:"れ", s:"re"}, {v:"ろ", s:"ro"},
+                {v:"わ", s:"wa"}, {v:"を", s:"wo"}, {v:"ん", s:"n"}
+            ],
+            dakuon: [
+                {v:"が", s:"ga"}, {v:"ぎ", s:"gi"}, {v:"ぐ", s:"gu"}, {v:"げ", s:"ge"}, {v:"ご", s:"go"},
+                {v:"ざ", s:"za"}, {v:"じ", s:"ji"}, {v:"ず", s:"zu"}, {v:"ぜ", s:"ze"}, {v:"ぞ", s:"zo"},
+                {v:"だ", s:"da"}, {v:"ぢ", s:"ji"}, {v:"づ", s:"zu"}, {v:"で", s:"de"}, {v:"ど", s:"do"},
+                {v:"ば", s:"ba"}, {v:"び", s:"bi"}, {v:"ぶ", s:"bu"}, {v:"べ", s:"be"}, {v:"ぼ", s:"bo"},
+                {v:"ぱ", s:"pa"}, {v:"ぴ", s:"pi"}, {v:"ぷ", s:"pu"}, {v:"ぺ", s:"pe"}, {v:"ぽ", s:"po"}
+            ],
+            yoon: [
+                {v:"きゃ", s:"kya"}, {v:"きゅ", s:"kyu"}, {v:"きょ", s:"kyo"},
+                {v:"しゃ", s:"sha"}, {v:"しゅ", s:"shu"}, {v:"しょ", s:"sho"},
+                {v:"ちゃ", s:"cha"}, {v:"ちゅ", s:"chu"}, {v:"ちょ", s:"cho"},
+                {v:"にゃ", s:"nya"}, {v:"にゅ", s:"nyu"}, {v:"にょ", s:"nyo"},
+                {v:"ひゃ", s:"hya"}, {v:"ひゅ", s:"hyu"}, {v:"ひょ", s:"hyo"},
+                {v:"みゃ", s:"mya"}, {v:"みゅ", s:"myu"}, {v:"みょ", s:"myo"},
+                {v:"りゃ", s:"rya"}, {v:"りゅ", s:"ryu"}, {v:"りょ", s:"ryo"}
+            ]
+        },
+        k: {
+            basic: [
+                {v:"ア", s:"a"}, {v:"イ", s:"i"}, {v:"ウ", s:"u"}, {v:"エ", s:"e"}, {v:"オ", s:"o"},
+                {v:"カ", s:"ka"}, {v:"キ", s:"ki"}, {v:"ク", s:"ku"}, {v:"ケ", s:"ke"}, {v:"コ", s:"ko"},
+                {v:"サ", s:"sa"}, {v:"シ", s:"shi"}, {v:"ス", s:"su"}, {v:"セ", s:"se"}, {v:"ソ", s:"so"},
+                {v:"タ", s:"ta"}, {v:"チ", s:"chi"}, {v:"ツ", s:"tsu"}, {v:"テ", s:"te"}, {v:"ト", s:"to"},
+                {v:"ナ", s:"na"}, {v:"ニ", s:"ni"}, {v:"ヌ", s:"nu"}, {v:"ネ", s:"ne"}, {v:"ノ", s:"no"},
+                {v:"ハ", s:"ha"}, {v:"ヒ", s:"hi"}, {v:"フ", s:"fu"}, {v:"ヘ", s:"he"}, {v:"ホ", s:"ho"},
+                {v:"マ", s:"ma"}, {v:"ミ", s:"mi"}, {v:"ム", s:"mu"}, {v:"メ", s:"me"}, {v:"モ", s:"mo"},
+                {v:"ヤ", s:"ya"}, {v:"ユ", s:"yu"}, {v:"ヨ", s:"yo"},
+                {v:"ラ", s:"ra"}, {v:"リ", s:"ri"}, {v:"ル", s:"ru"}, {v:"レ", s:"re"}, {v:"ロ", s:"ro"},
+                {v:"ワ", s:"wa"}, {v:"ヲ", s:"wo"}, {v:"ン", s:"n"}
+            ],
+            dakuon: [
+                {v:"ガ", s:"ga"}, {v:"ギ", s:"gi"}, {v:"グ", s:"gu"}, {v:"ゲ", s:"ge"}, {v:"ゴ", s:"go"},
+                {v:"ザ", s:"za"}, {v:"ジ", s:"ji"}, {v:"ズ", s:"zu"}, {v:"ゼ", s:"ze"}, {v:"ゾ", s:"zo"},
+                {v:"ダ", s:"da"}, {v:"ヂ", s:"ji"}, {v:"ヅ", s:"zu"}, {v:"デ", s:"de"}, {v:"ド", s:"do"},
+                {v:"バ", s:"ba"}, {v:"ビ", s:"bi"}, {v:"ブ", s:"bu"}, {v:"ベ", s:"be"}, {v:"ボ", s:"bo"},
+                {v:"パ", s:"pa"}, {v:"ピ", s:"pi"}, {v:"プ", s:"pu"}, {v:"ペ", s:"pe"}, {v:"ポ", s:"po"}
+            ],
+            yoon: [
+                {v:"キャ", s:"kya"}, {v:"キュ", s:"kyu"}, {v:"キョ", s:"kyo"},
+                {v:"シャ", s:"sha"}, {v:"シュ", s:"shu"}, {v:"ショ", s:"sho"},
+                {v:"チャ", s:"cha"}, {v:"チュ", s:"chu"}, {v:"チョ", s:"cho"},
+                {v:"ニャ", s:"nya"}, {v:"ニュ", s:"nyu"}, {v:"ニョ", s:"nyo"},
+                {v:"ヒャ", s:"hya"}, {v:"ヒュ", s:"hyu"}, {v:"ヒョ", s:"hyo"},
+                {v:"ミャ", s:"mya"}, {v:"ミュ", s:"myu"}, {v:"ミョ", s:"myo"},
+                {v:"リャ", s:"rya"}, {v:"リュ", s:"ryu"}, {v:"リョ", s:"ryo"}
+            ]
+        }
+    };
+
+    let selectedScript = 'h';
+    let selectedLevel = 'basic';
+    let currentQuestions = [];
+    let remedyList = [];
+    let currentIdx = 0;
+    let correctCount = 0;
+    let isRemedyMode = false;
+
+    function setScript(s, btn) {
+        selectedScript = s;
+        document.querySelectorAll('#menu-screen .menu-group:nth-child(2) .btn-choice').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+    }
+
+    function setLevel(l, btn) {
+        selectedLevel = l;
+        document.querySelectorAll('#menu-screen .menu-group:nth-child(3) .btn-choice').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+    }
+
+    function startQuiz() {
+        currentQuestions = [...data[selectedScript][selectedLevel]].sort(() => Math.random() - 0.5);
+        document.getElementById('menu-screen').classList.add('hidden');
+        document.getElementById('quiz-screen').classList.remove('hidden');
+        loadQuestion();
+    }
+
+    function playVoice() {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(currentQuestions[currentIdx].v);
+        utterance.lang = 'ja-JP';
+        utterance.rate = 0.8;
+        window.speechSynthesis.speak(utterance);
+    }
+
+    function loadQuestion() {
+        const total = currentQuestions.length;
+        document.getElementById('progress-text').innerText = `Quest ${currentIdx + 1} / ${total}`;
+        document.getElementById('mode-text').innerText = isRemedyMode ? "Remedy" : "Main";
+        
+        const item = currentQuestions[currentIdx];
+        let choices = [item.v];
+        while(choices.length < 4) {
+            let pool = data[selectedScript][selectedLevel];
+            let rand = pool[Math.floor(Math.random() * pool.length)].v;
+            if(!choices.includes(rand)) choices.push(rand);
+        }
+        choices.sort(() => Math.random() - 0.5);
+
+        const optionsDiv = document.getElementById('options');
+        optionsDiv.innerHTML = '';
+        choices.forEach(c => {
+            const btn = document.createElement('button');
+            btn.className = 'btn-option';
+            btn.innerText = c;
+            btn.onclick = () => checkAnswer(c, btn);
+            optionsDiv.appendChild(btn);
+        });
+        setTimeout(playVoice, 500);
+    }
+
+    function checkAnswer(selected, btn) {
+        const correct = currentQuestions[currentIdx].v;
+        const allBtns = document.querySelectorAll('.btn-option');
+        allBtns.forEach(b => b.disabled = true);
+
+        if(selected === correct) {
+            btn.classList.add('correct');
+            if(!isRemedyMode) correctCount++;
+        } else {
+            btn.classList.add('wrong');
+            allBtns.forEach(b => { if(b.innerText === correct) b.classList.add('correct'); });
+            if(!remedyList.find(i => i.v === currentQuestions[currentIdx].v)) remedyList.push(currentQuestions[currentIdx]);
+        }
+
+        setTimeout(() => {
+            currentIdx++;
+            if(currentIdx < currentQuestions.length) loadQuestion();
+            else handleRoundEnd();
+        }, 1200);
+    }
+
+    function handleRoundEnd() {
+        const container = document.getElementById('quiz-container');
+        if(!isRemedyMode) {
+            const perc = Math.round((correctCount / currentQuestions.length) * 100);
+            container.innerHTML = `
+                <h2>Main Round End</h2>
+                <div class="percentage">${perc}%</div>
+                <p>Mistakes: ${remedyList.length}</p>
+                ${remedyList.length > 0 ? `<button class="btn-start" onclick="startRemedy()">START REMEDY</button>` : `<button class="btn-start" onclick="location.reload()">PLAY AGAIN</button>`}
+            `;
+        } else {
+            container.innerHTML = `<h2>Quiz Clear!</h2><button class="btn-start" onclick="location.reload()">BACK TO MENU</button>`;
+        }
+    }
+
+    function startRemedy() {
+        isRemedyMode = true;
+        currentQuestions = [...remedyList].sort(() => Math.random() - 0.5);
+        remedyList = [];
+        currentIdx = 0;
+        document.getElementById('quiz-container').innerHTML = `
+            <div id="quiz-screen">
+                <div class="status-header"><span id="progress-text"></span><span class="mode-badge" id="mode-text"></span></div>
+                <div class="speaker-box" onclick="playVoice()">🔊</div>
+                <div class="options-grid" id="options"></div>
+            </div>`;
+        loadQuestion();
+    }
+</script>
+</body>
+      </html>
+  
